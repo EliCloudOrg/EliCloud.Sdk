@@ -23,7 +23,9 @@ internal sealed class EliCloudResponse
         EliCloudError? error,
         Uri requestUri,
         TimeSpan? retryAfter,
-        HttpResponseHeaders? headers)
+        HttpResponseHeaders? headers,
+        byte[]? bodyBytes = null,
+        string? contentType = null)
     {
         StatusCode = statusCode;
         Body = body;
@@ -31,6 +33,8 @@ internal sealed class EliCloudResponse
         RequestUri = requestUri;
         RetryAfter = retryAfter;
         Headers = headers;
+        BodyBytes = bodyBytes;
+        ContentType = contentType;
     }
 
     internal int StatusCode { get; }
@@ -45,7 +49,23 @@ internal sealed class EliCloudResponse
 
     internal HttpResponseHeaders? Headers { get; }
 
+    /// <summary>二进制响应体（<see cref="EliCloudTransport.SendBinaryAsync"/> 用）；按字符串读回时为 <c>null</c>。</summary>
+    internal byte[]? BodyBytes { get; }
+
+    /// <summary>响应的 <c>Content-Type</c> 媒体类型（无该头时为 <c>null</c>）。</summary>
+    internal string? ContentType { get; }
+
     internal bool IsSuccess => StatusCode is >= 200 and < 300;
+
+    /// <summary>
+    /// 把响应体读成原始字节（图片 / 文件下载用）。按字符串读回的响应体按 UTF-8 转回字节。
+    /// </summary>
+    internal Task<byte[]> ReadAsByteArrayAsync(CancellationToken cancellationToken = default)
+    {
+        _ = cancellationToken;
+        var bytes = BodyBytes ?? (Body is null ? Array.Empty<byte>() : Encoding.UTF8.GetBytes(Body));
+        return Task.FromResult(bytes);
+    }
 
     /// <summary>错误码；没有结构化错误时为 <c>null</c>。</summary>
     internal string? ErrorCode => Error?.Error;
@@ -162,7 +182,80 @@ internal sealed class EliCloudTransport
     }
 
     /// <summary>发送一个已构造好的请求；调用方负责 <c>using</c> 释放它。</summary>
-    internal async Task<EliCloudResponse> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    internal Task<EliCloudResponse> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => SendCoreAsync(request, cancellationToken, readBodyAsBytes: false);
+
+    /// <summary>
+    /// 发送请求并把响应体按<b>原始字节</b>读回（图片 / 文件下载这类二进制端点用）。
+    /// </summary>
+    /// <remarks>
+    /// 与 <see cref="SendAsync"/> 共用同一套按请求超时与日志规则；响应头（含 <c>ETag</c> 与
+    /// <c>Content-Type</c>）原样保留在 <see cref="EliCloudResponse.Headers"/> /
+    /// <see cref="EliCloudResponse.ContentType"/> 上。非 2xx 时响应体仍是平台的 JSON 错误信封，
+    /// 因此这里把它按 UTF-8 解出来交给 <see cref="EliCloudResponse.EnsureSuccess"/>，错误码映射不受影响。
+    /// </remarks>
+    internal Task<EliCloudResponse> SendBinaryAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        => SendCoreAsync(request, cancellationToken, readBodyAsBytes: true);
+
+    /// <summary>
+    /// 发送 <c>multipart/form-data</c> 请求（文件上传用）。
+    /// </summary>
+    /// <param name="method">HTTP 方法（上传是 PUT/POST）。</param>
+    /// <param name="uri">目标地址。</param>
+    /// <param name="fileBytes">文件字节。</param>
+    /// <param name="fileContentType">文件的媒体类型（如 <c>image/png</c>）。</param>
+    /// <param name="fileName">文件名；userinfo 由 kind 推断扩展名，file 用调用方给的原始名。</param>
+    /// <param name="bearerToken">可选 Bearer 令牌。</param>
+    /// <param name="fields">可选的普通表单字段（<c>null</c>/空值跳过）。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <remarks>文件部分的字段名固定 <c>file</c>（userinfo 与 file 服务都按这个名字取）。</remarks>
+    internal async Task<EliCloudResponse> SendMultipartAsync(
+        HttpMethod method,
+        Uri uri,
+        byte[] fileBytes,
+        string fileContentType,
+        string fileName,
+        string? bearerToken,
+        IReadOnlyList<KeyValuePair<string, string?>>? fields,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(fileBytes);
+        ArgumentException.ThrowIfNullOrEmpty(fileContentType);
+        ArgumentException.ThrowIfNullOrEmpty(fileName);
+
+        using var request = new HttpRequestMessage(method, uri);
+        var multipart = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(fileBytes);
+        fileContent.Headers.ContentType = MediaTypeHeaderValue.Parse(fileContentType);
+        multipart.Add(fileContent, "file", fileName);
+
+        if (fields is not null)
+        {
+            foreach (var (key, value) in fields)
+            {
+                if (string.IsNullOrEmpty(value))
+                {
+                    continue;
+                }
+
+                multipart.Add(new StringContent(value), key);
+            }
+        }
+
+        request.Content = multipart;
+
+        if (!string.IsNullOrEmpty(bearerToken))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
+        }
+
+        return await SendCoreAsync(request, cancellationToken, readBodyAsBytes: false).ConfigureAwait(false);
+    }
+
+    private async Task<EliCloudResponse> SendCoreAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken,
+        bool readBodyAsBytes)
     {
         // 每次请求单独计超时，而不是改 HttpClient.Timeout：
         // 后者会让共享同一个 HttpClient 的所有调用互相影响，也可能与调用方的设置冲突。
@@ -184,9 +277,22 @@ internal sealed class EliCloudTransport
 
         var statusCode = (int)response.StatusCode;
         string? body = null;
+        byte[]? bodyBytes = null;
         try
         {
-            body = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
+            if (readBodyAsBytes)
+            {
+                bodyBytes = await response.Content.ReadAsByteArrayAsync(timeoutSource.Token).ConfigureAwait(false);
+                if (statusCode is < 200 or >= 300)
+                {
+                    // 错误响应仍是平台的 JSON 信封：解出来给 EnsureSuccess 用；成功体保持原始字节。
+                    body = Encoding.UTF8.GetString(bodyBytes);
+                }
+            }
+            else
+            {
+                body = await response.Content.ReadAsStringAsync(timeoutSource.Token).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -202,6 +308,7 @@ internal sealed class EliCloudTransport
         {
             var error = statusCode is >= 200 and < 300 ? null : EliCloudJson.TryParseError(body);
             var retryAfter = ParseRetryAfter(response.Headers);
+            var contentType = response.Content.Headers.ContentType?.MediaType;
 
             if (_logger is not null && _logger.IsEnabled(LogLevel.Debug))
             {
@@ -220,7 +327,9 @@ internal sealed class EliCloudTransport
                 error,
                 request.RequestUri ?? new Uri("about:blank"),
                 retryAfter,
-                response.Headers);
+                response.Headers,
+                bodyBytes,
+                contentType);
         }
     }
 

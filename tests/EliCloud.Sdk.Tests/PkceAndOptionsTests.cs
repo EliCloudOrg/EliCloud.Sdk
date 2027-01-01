@@ -95,6 +95,9 @@ public sealed class EliCloudOptionsTests
         Assert.Equal("https://elicloud.test/auth/", options.SsoBaseAddress.AbsoluteUri);
         Assert.Equal("https://elicloud.test/mc/", options.McBaseAddress.AbsoluteUri);
         Assert.Equal("https://elicloud.test/core/", options.MainApiBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/userinfo/", options.UserInfoBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/file/", options.FileBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/email/", options.EmailBaseAddress.AbsoluteUri);
     }
 
     [Fact]
@@ -104,6 +107,9 @@ public sealed class EliCloudOptionsTests
 
         Assert.Equal("https://elicloud.test/gateway/auth/", options.SsoBaseAddress.AbsoluteUri);
         Assert.Equal("https://elicloud.test/gateway/mc/", options.McBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/gateway/userinfo/", options.UserInfoBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/gateway/file/", options.FileBaseAddress.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/gateway/email/", options.EmailBaseAddress.AbsoluteUri);
     }
 
     [Fact]
@@ -112,9 +118,11 @@ public sealed class EliCloudOptionsTests
         var options = TestHttp.TestOptions.Create(o =>
         {
             o.McBaseAddressOverride = new Uri("https://mc.example.com/");
+            o.FileBaseAddressOverride = new Uri("https://file.example.com/");
         });
 
         Assert.Equal("https://mc.example.com/", options.McBaseAddress.AbsoluteUri);
+        Assert.Equal("https://file.example.com/", options.FileBaseAddress.AbsoluteUri);
         Assert.Equal("https://elicloud.test/auth/", options.SsoBaseAddress.AbsoluteUri);
     }
 

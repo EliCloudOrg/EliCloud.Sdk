@@ -11,6 +11,9 @@ namespace EliCloud.Sdk;
 ///   <item><description><c>sso</c> —— 账号中心，对外前缀 <c>/auth</c>。</description></item>
 ///   <item><description><c>mc</c> —— MC 服务器白名单，对外前缀 <c>/mc</c>。</description></item>
 ///   <item><description><c>main-api</c> —— 平台核心 API，对外前缀 <c>/core</c>（规划中）。</description></item>
+///   <item><description><c>userinfo</c> —— 用户资料（昵称/简介/头像/头图），对外前缀 <c>/userinfo</c>。</description></item>
+///   <item><description><c>file</c> —— 用户文件存储，对外前缀 <c>/file</c>。</description></item>
+///   <item><description><c>email</c> —— 邮件服务（用户只会碰到确认链接），对外前缀 <c>/email</c>。</description></item>
 ///   <item><description><c>pdf-decrypt</c> —— PDF 解密，对外前缀 <c>/pdf-decrypt</c>（待实现，需先 <c>Register</c>）。</description></item>
 /// </list>
 /// <para>
@@ -42,4 +45,13 @@ public static class EliCloudServiceIds
 
     /// <summary>PDF 解密（对外前缀 <c>/pdf-decrypt</c>，待实现；需要先 <c>Register</c> 登记位置）。</summary>
     public const string PdfDecrypt = "pdf-decrypt";
+
+    /// <summary>用户资料服务（对外前缀 <c>/userinfo</c>）。</summary>
+    public const string UserInfo = "userinfo";
+
+    /// <summary>文件服务（对外前缀 <c>/file</c>）。</summary>
+    public const string File = "file";
+
+    /// <summary>邮件服务（对外前缀 <c>/email</c>；用户只用到确认链接）。</summary>
+    public const string Email = "email";
 }

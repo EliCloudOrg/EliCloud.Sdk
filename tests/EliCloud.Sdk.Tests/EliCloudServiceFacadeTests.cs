@@ -1,7 +1,10 @@
+using EliCloud.Sdk.Email;
+using EliCloud.Sdk.File;
 using EliCloud.Sdk.Mc;
 using EliCloud.Sdk.MainApi;
 using EliCloud.Sdk.Sso;
 using EliCloud.Sdk.Tests.TestHttp;
+using EliCloud.Sdk.UserInfo;
 using Xunit;
 
 namespace EliCloud.Sdk.Tests;
@@ -89,6 +92,34 @@ public sealed class EliCloudServiceFacadeTests : IDisposable
         Assert.Equal("https://elicloud.test/core/v1/services", client.ServicesEndpoint.AbsoluteUri);
     }
 
+    [Fact]
+    public void AsUserInfo_AsFile_AsEmail_ProduceClientsPointingAtTheirPrefixes()
+    {
+        ConfigureEntryAddress();
+
+        Assert.Equal(
+            "https://elicloud.test/userinfo/healthz",
+            EliCloudService.GetProvider("userinfo").AsUserInfo().HealthEndpoint.AbsoluteUri);
+        Assert.Equal(
+            "https://elicloud.test/file/healthz",
+            EliCloudService.GetProvider("file").AsFile().HealthEndpoint.AbsoluteUri);
+        Assert.Equal(
+            "https://elicloud.test/email/v1/healthz",
+            EliCloudService.GetProvider("email").AsEmail().HealthEndpoint.AbsoluteUri);
+    }
+
+    [Fact]
+    public void AsFile_OnAnotherServiceThrowsWithGuidance()
+    {
+        // 与 AsMc 一样：服务句柄 id 对不上时必须当场报错，而不是把请求发到错误前缀。
+        var service = EliCloudService.GetProvider(EliCloudServiceIds.Mc);
+
+        var exception = Assert.Throws<InvalidOperationException>(() => service.AsFile());
+
+        Assert.Contains("mc", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("file", exception.Message, StringComparison.Ordinal);
+    }
+
     private static void ConfigureEntryAddress() =>
         EliCloudService.Configure(options => options.BaseAddress = new Uri(TestOptions.BaseAddress));
 
@@ -98,6 +129,9 @@ public sealed class EliCloudServiceFacadeTests : IDisposable
     [InlineData("sso")]
     [InlineData("mc")]
     [InlineData("main-api")]
+    [InlineData("userinfo")]
+    [InlineData("file")]
+    [InlineData("email")]
     [InlineData("pdf-decrypt-demo")]
     public void GetProvider_AcceptsTheServiceNameAsIs(string serviceName)
     {
@@ -309,7 +343,14 @@ public sealed class EliCloudServiceFacadeTests : IDisposable
     public void RegisteredServiceIds_ListsBuiltInsAndCustomOnes()
     {
         Assert.Equal(
-            [EliCloudServiceIds.Sso, EliCloudServiceIds.Mc, EliCloudServiceIds.MainApi],
+            [
+                EliCloudServiceIds.Sso,
+                EliCloudServiceIds.Mc,
+                EliCloudServiceIds.MainApi,
+                EliCloudServiceIds.UserInfo,
+                EliCloudServiceIds.File,
+                EliCloudServiceIds.Email,
+            ],
             EliCloudService.BuiltInServiceIds);
 
         EliCloudService.Register(EliCloudServiceIds.PdfDecrypt, "/pdf-decrypt");
@@ -342,6 +383,9 @@ public sealed class EliCloudServiceFacadeTests : IDisposable
         Assert.Equal("https://elicloud.test/auth/login", EliCloudService.Sso.LoginEndpoint.AbsoluteUri);
         Assert.Equal("https://elicloud.test/mc/healthz", EliCloudService.Mc.HealthEndpoint.AbsoluteUri);
         Assert.Equal("https://elicloud.test/core/v1/services", EliCloudService.MainApi.ServicesEndpoint.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/userinfo/healthz", EliCloudService.UserInfo.HealthEndpoint.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/file/healthz", EliCloudService.File.HealthEndpoint.AbsoluteUri);
+        Assert.Equal("https://elicloud.test/email/v1/healthz", EliCloudService.Email.HealthEndpoint.AbsoluteUri);
     }
 
     // ---------------------------------------------------------------- Reset

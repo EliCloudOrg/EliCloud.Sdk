@@ -1,7 +1,10 @@
+using EliCloud.Sdk.Email;
+using EliCloud.Sdk.File;
 using EliCloud.Sdk.Mc;
 using EliCloud.Sdk.MainApi;
 using EliCloud.Sdk.Sso;
 using EliCloud.Sdk.Tokens;
+using EliCloud.Sdk.UserInfo;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -27,7 +30,7 @@ namespace EliCloud.Sdk;
 public static class EliCloudServiceCollectionExtensions
 {
     /// <summary>
-    /// 注册 EliCloud 客户端（SSO / MC 白名单 / 平台核心 API）。
+    /// 注册 EliCloud 客户端（SSO / MC 白名单 / 平台核心 API / 用户资料 / 文件 / 邮件）。
     /// </summary>
     /// <param name="services">服务容器。</param>
     /// <param name="configure">连接配置，至少要有正确的 <see cref="EliCloudOptions.BaseAddress"/>。</param>
@@ -71,6 +74,21 @@ public static class EliCloudServiceCollectionExtensions
             provider.GetRequiredService<HttpClient>(),
             provider.GetRequiredService<IOptions<EliCloudOptions>>(),
             provider.GetService<ILogger<MainApiClient>>()));
+
+        services.TryAddSingleton(provider => new UserInfoClient(
+            provider.GetRequiredService<HttpClient>(),
+            provider.GetRequiredService<IOptions<EliCloudOptions>>(),
+            provider.GetService<ILogger<UserInfoClient>>()));
+
+        services.TryAddSingleton(provider => new FileClient(
+            provider.GetRequiredService<HttpClient>(),
+            provider.GetRequiredService<IOptions<EliCloudOptions>>(),
+            provider.GetService<ILogger<FileClient>>()));
+
+        services.TryAddSingleton(provider => new EmailClient(
+            provider.GetRequiredService<HttpClient>(),
+            provider.GetRequiredService<IOptions<EliCloudOptions>>(),
+            provider.GetService<ILogger<EmailClient>>()));
 
         return services;
     }

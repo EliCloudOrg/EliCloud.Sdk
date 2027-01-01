@@ -18,7 +18,7 @@ namespace EliCloud.Sdk;
 /// 不需要 <c>dynamic</c> 那种「拼错方法名要到运行时才炸」的代价。
 /// </para>
 /// <para>
-/// 未来服务若不在 SDK 内置的三个前缀里，先登记它的位置：
+/// 未来服务若不在 SDK 内置的六个前缀里，先登记它的位置：
 /// </para>
 /// <code>
 /// EliCloudService.Register(EliCloudServiceIds.PdfDecrypt, "/pdf-decrypt");

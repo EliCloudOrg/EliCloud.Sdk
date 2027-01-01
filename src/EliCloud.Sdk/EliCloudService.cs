@@ -1,6 +1,9 @@
+using EliCloud.Sdk.Email;
+using EliCloud.Sdk.File;
 using EliCloud.Sdk.Mc;
 using EliCloud.Sdk.MainApi;
 using EliCloud.Sdk.Sso;
+using EliCloud.Sdk.UserInfo;
 
 namespace EliCloud.Sdk;
 
@@ -72,15 +75,27 @@ public static class EliCloudService
     /// <summary>平台核心 API 的客户端（等价于 <c>GetProvider("main-api").AsMainApi()</c>）。</summary>
     public static MainApiClient MainApi => GetProvider(EliCloudServiceIds.MainApi).AsMainApi();
 
+    /// <summary>用户资料服务的客户端（等价于 <c>GetProvider("userinfo").AsUserInfo()</c>）。</summary>
+    public static UserInfoClient UserInfo => GetProvider(EliCloudServiceIds.UserInfo).AsUserInfo();
+
+    /// <summary>文件服务的客户端（等价于 <c>GetProvider("file").AsFile()</c>）。</summary>
+    public static FileClient File => GetProvider(EliCloudServiceIds.File).AsFile();
+
+    /// <summary>邮件服务的客户端（等价于 <c>GetProvider("email").AsEmail()</c>）。</summary>
+    public static EmailClient Email => GetProvider(EliCloudServiceIds.Email).AsEmail();
+
     /// <summary>SDK 内置支持的服务名（基址由路径前缀派生，无需 <see cref="Register(string, string)"/>）。</summary>
     public static IReadOnlyList<string> BuiltInServiceIds { get; } =
     [
         EliCloudServiceIds.Sso,
         EliCloudServiceIds.Mc,
         EliCloudServiceIds.MainApi,
+        EliCloudServiceIds.UserInfo,
+        EliCloudServiceIds.File,
+        EliCloudServiceIds.Email,
     ];
 
-    /// <summary>当前可用的服务名：内置的三个 + 已登记的自定义名字。</summary>
+    /// <summary>当前可用的服务名：内置的六个 + 已登记的自定义名字。</summary>
     public static IReadOnlyCollection<string> RegisteredServiceIds
     {
         get
@@ -239,6 +254,9 @@ public static class EliCloudService
         EliCloudServiceIds.Sso => _options.SsoBaseAddress,
         EliCloudServiceIds.Mc => _options.McBaseAddress,
         EliCloudServiceIds.MainApi => _options.MainApiBaseAddress,
+        EliCloudServiceIds.UserInfo => _options.UserInfoBaseAddress,
+        EliCloudServiceIds.File => _options.FileBaseAddress,
+        EliCloudServiceIds.Email => _options.EmailBaseAddress,
         _ => _registered.TryGetValue(serviceId, out var address)
             ? address
             : throw new KeyNotFoundException(

@@ -27,6 +27,15 @@ public static class EliCloudConstants
     /// <summary>平台核心 API（main-api，规划中）的对外路径前缀。</summary>
     public const string MainApiPathPrefix = "/core";
 
+    /// <summary>用户资料服务的对外路径前缀。</summary>
+    public const string UserInfoPathPrefix = "/userinfo";
+
+    /// <summary>文件服务的对外路径前缀。</summary>
+    public const string FilePathPrefix = "/file";
+
+    /// <summary>邮件服务的对外路径前缀（用户只会碰到 <c>/email/v1/confirm</c>）。</summary>
+    public const string EmailPathPrefix = "/email";
+
     /// <summary>access token 使用的签名算法；平台硬约束只允许 RS256。</summary>
     public const string SigningAlgorithm = "RS256";
 

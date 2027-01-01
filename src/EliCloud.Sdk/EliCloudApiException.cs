@@ -110,6 +110,53 @@ public static class EliCloudErrorCodes
 
     /// <summary>MC 白名单：RCON 不可达，或写入未被回读确认（服务端**不会**落库）。</summary>
     public const string RconUnavailable = "rcon_unavailable";
+
+    // ------------------------------------------------------------ 用户资料服务
+    /// <summary>userinfo：昵称空、过长、含控制字符/换行。</summary>
+    public const string InvalidNickname = "invalid_nickname";
+
+    /// <summary>userinfo：简介过长、含控制字符。</summary>
+    public const string InvalidBio = "invalid_bio";
+
+    /// <summary>userinfo：非 PNG/JPEG/WebP，或声明类型与内容不一致。</summary>
+    public const string UnsupportedImageType = "unsupported_image_type";
+
+    /// <summary>userinfo：空文件、文件头不合法。</summary>
+    public const string InvalidImage = "invalid_image";
+
+    /// <summary>userinfo：按 sub 查不到资料。</summary>
+    public const string ProfileNotFound = "profile_not_found";
+
+    /// <summary>userinfo：没设置该图片，或 file 对象已丢失。</summary>
+    public const string ImageNotFound = "image_not_found";
+
+    /// <summary>userinfo：file 配额满。</summary>
+    public const string ImageQuotaExceeded = "image_quota_exceeded";
+
+    /// <summary>userinfo：超过头像 5 MiB / 头图 10 MiB。</summary>
+    public const string ImageTooLarge = "image_too_large";
+
+    /// <summary>userinfo：file 网络/超时/503。</summary>
+    public const string FileServiceUnavailable = "file_service_unavailable";
+
+    /// <summary>userinfo：file 非预期错误 / 未按 public+permanent 保存。</summary>
+    public const string FileServiceError = "file_service_error";
+
+    /// <summary>userinfo（也见于其它服务）：SQLite 不可用。</summary>
+    public const string DatabaseUnavailable = "database_unavailable";
+
+    // ---------------------------------------------------------------- 文件服务
+    /// <summary>file：文件不存在，**或存在但无权访问**（不泄露存在性）。</summary>
+    public const string FileNotFound = "file_not_found";
+
+    /// <summary>file：文件已过期（410）。</summary>
+    public const string FileExpired = "file_expired";
+
+    /// <summary>file：超过单文件上限（413）。</summary>
+    public const string FileTooLarge = "file_too_large";
+
+    /// <summary>file：对象存储不可达（503，fail closed，绝不降级写本地）。</summary>
+    public const string StorageUnavailable = "storage_unavailable";
 }
 
 /// <summary>

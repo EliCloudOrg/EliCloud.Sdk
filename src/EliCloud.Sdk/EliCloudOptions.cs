@@ -43,6 +43,15 @@ public sealed class EliCloudOptions
     /// <summary>平台核心 API（main-api，规划中）的路径前缀，默认 <c>/core</c>。</summary>
     public string MainApiPathPrefix { get; set; } = EliCloudConstants.MainApiPathPrefix;
 
+    /// <summary>用户资料服务的路径前缀，默认 <c>/userinfo</c>。</summary>
+    public string UserInfoPathPrefix { get; set; } = EliCloudConstants.UserInfoPathPrefix;
+
+    /// <summary>文件服务的路径前缀，默认 <c>/file</c>。</summary>
+    public string FilePathPrefix { get; set; } = EliCloudConstants.FilePathPrefix;
+
+    /// <summary>邮件服务的路径前缀，默认 <c>/email</c>。</summary>
+    public string EmailPathPrefix { get; set; } = EliCloudConstants.EmailPathPrefix;
+
     /// <summary>显式指定 SSO 的服务基址，覆盖「<see cref="BaseAddress"/> + 前缀」的派生结果。</summary>
     public Uri? SsoBaseAddressOverride { get; set; }
 
@@ -51,6 +60,15 @@ public sealed class EliCloudOptions
 
     /// <summary>显式指定平台核心 API 的服务基址。</summary>
     public Uri? MainApiBaseAddressOverride { get; set; }
+
+    /// <summary>显式指定用户资料服务的服务基址。</summary>
+    public Uri? UserInfoBaseAddressOverride { get; set; }
+
+    /// <summary>显式指定文件服务的服务基址。</summary>
+    public Uri? FileBaseAddressOverride { get; set; }
+
+    /// <summary>显式指定邮件服务的服务基址。</summary>
+    public Uri? EmailBaseAddressOverride { get; set; }
 
     /// <summary>
     /// 单次 HTTP 请求的超时。默认 30 秒。
@@ -73,6 +91,15 @@ public sealed class EliCloudOptions
     /// <summary>平台核心 API 的基址（派生结果，只读）。未配置入口且无覆盖时抛异常。</summary>
     public Uri MainApiBaseAddress => MainApiBaseAddressOverride ?? Combine(RequireBaseAddress(), MainApiPathPrefix);
 
+    /// <summary>用户资料服务的基址（派生结果，只读）。未配置入口且无覆盖时抛异常。</summary>
+    public Uri UserInfoBaseAddress => UserInfoBaseAddressOverride ?? Combine(RequireBaseAddress(), UserInfoPathPrefix);
+
+    /// <summary>文件服务的基址（派生结果，只读）。未配置入口且无覆盖时抛异常。</summary>
+    public Uri FileBaseAddress => FileBaseAddressOverride ?? Combine(RequireBaseAddress(), FilePathPrefix);
+
+    /// <summary>邮件服务的基址（派生结果，只读）。未配置入口且无覆盖时抛异常。</summary>
+    public Uri EmailBaseAddress => EmailBaseAddressOverride ?? Combine(RequireBaseAddress(), EmailPathPrefix);
+
     /// <summary>校验配置是否可用；不合法时抛 <see cref="ArgumentException"/>。</summary>
     public void Validate()
     {
@@ -89,6 +116,9 @@ public sealed class EliCloudOptions
         ValidatePrefix(AuthPathPrefix, nameof(AuthPathPrefix));
         ValidatePrefix(McPathPrefix, nameof(McPathPrefix));
         ValidatePrefix(MainApiPathPrefix, nameof(MainApiPathPrefix));
+        ValidatePrefix(UserInfoPathPrefix, nameof(UserInfoPathPrefix));
+        ValidatePrefix(FilePathPrefix, nameof(FilePathPrefix));
+        ValidatePrefix(EmailPathPrefix, nameof(EmailPathPrefix));
 
         if (Timeout <= TimeSpan.Zero)
         {
@@ -103,7 +133,7 @@ public sealed class EliCloudOptions
     private const string BaseAddressNotConfigured =
         "必须配置 EliCloudOptions.BaseAddress（平台入口地址），SDK 不提供默认入口。"
         + "例如：new EliCloudOptions { BaseAddress = new Uri(\"https://api.example.com\") }；"
-        + "若只有某个服务部署在别处，也可以只设 SsoBaseAddressOverride / McBaseAddressOverride 之类的服务级覆盖。";
+        + "若只有某个服务部署在别处，也可以只设 SsoBaseAddressOverride / McBaseAddressOverride / UserInfoBaseAddressOverride 之类的服务级覆盖。";
 
     private static void ValidatePrefix(string prefix, string name)
     {

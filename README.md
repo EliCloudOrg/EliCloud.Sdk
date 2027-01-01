@@ -5,7 +5,7 @@ EliCloud 平台的官方 .NET SDK。覆盖**当前已实现并上线的全部服
 `sub` 做数据隔离）直接编进类型与校验逻辑里，而不是留给调用方自己记。
 
 ```text
-EliCloud.Sdk              客户端 SDK：SSO/OIDC 流程、MC 白名单、平台服务清单，以及 access token 校验
+EliCloud.Sdk              客户端 SDK：SSO/OIDC 流程、MC 白名单、用户资料、文件、邮件、平台服务清单，以及 access token 校验
 EliCloud.Sdk.AspNetCore   把 token 校验接进 ASP.NET Core：认证处理器 + scope 授权策略
 ```
 
@@ -21,10 +21,10 @@ dotnet add package EliCloud.Sdk --prerelease             # 客户端 SDK
 dotnet add package EliCloud.Sdk.AspNetCore --prerelease  # 资源服务侧（依赖上面那个）
 ```
 
-当前发布版本：**1.0.0-alpha.3**（预发布）。三点须知：
+当前发布版本：**1.0.0-alpha.4**（预发布）。三点须知：
 
 1. 预发布版不会被 `dotnet add package` 默认选中，必须加 `--prerelease`，
-   或写死 `--version 1.0.0-alpha.3`；等正式版发出后 `--prerelease` 就可以去掉。
+   或写死 `--version 1.0.0-alpha.4`；等正式版发出后 `--prerelease` 就可以去掉。
 2. nuget.org 上**同一版本号不可覆盖**（只能 unlist），所以每次发布都要换版本号：
    改 `Directory.Build.props` 的 `VersionSuffix`（预发布）或删掉它（正式版）。
 3. 包内自带本 README，nuget.org 详情页直接渲染它 —— 但其中的**相对链接**
@@ -38,6 +38,9 @@ dotnet add package EliCloud.Sdk.AspNetCore --prerelease  # 资源服务侧（依
 |---|---|---|---|---|
 | SSO / 账号中心 | `sso` | `/auth` | ✅ 已上线 | `SsoClient`、`SsoAdminClient`、`DeviceCodeFlow` |
 | MC 服务器白名单 | `mc` | `/mc` | 代码完成，待部署 | `McClient`、`McAdminClient` |
+| 用户资料 | `userinfo` | `/userinfo` | ✅ 已上线 | `UserInfoClient` |
+| 文件存储 | `file` | `/file` | ✅ 已上线 | `FileClient` |
+| 邮件（确认链接） | `email` | `/email` | ✅ 已上线 | `EmailClient` |
 | 平台核心 API | `main-api` | `/core` | ⚠️ 规划中，尚未上线 | `MainApiClient`（按契约实现，未线上验证） |
 | 业务服务侧的令牌校验 | —— | —— | —— | `EliCloudTokenValidator`、`EliCloud.Sdk.AspNetCore` |
 
@@ -66,6 +69,13 @@ dotnet add package EliCloud.Sdk.AspNetCore --prerelease  # 资源服务侧（依
 | GET | `/mc/healthz` | `McClient.GetHealthAsync` |
 | GET/DELETE/POST | `/mc/v1/admin/names`、`/audit`、`/reconcile` | `McAdminClient` |
 | GET | `/core/v1/services` | `MainApiClient.ListServicesAsync`（未上线） |
+| GET/PUT | `/userinfo/v1/profile`、`/userinfo/v1/profiles/{sub}` | `UserInfoClient` |
+| GET/PUT/DELETE | `/userinfo/v1/profile/{kind}`（avatar / banner，图片） | `UserInfoClient` |
+| GET | `/userinfo/v1/me`、`/userinfo/healthz` | `UserInfoClient` |
+| POST/GET | `/file/v1/files`（multipart 上传 / 列表）、`/file/v1/files/summary` | `FileClient` |
+| GET/PATCH/DELETE | `/file/v1/files/{id}`、`…/{id}/content` | `FileClient` |
+| GET/POST/DELETE | `/file/v1/files/{id}/grants[/{sub}]`、`/file/v1/me`、`/file/healthz` | `FileClient` |
+| GET | `/email/v1/confirm?token=…`、`/email/v1/healthz` | `EmailClient` |
 
 ---
 
@@ -187,6 +197,9 @@ JWKS 公钥       : 1 把，kid = 2026-01
 |---|---|---|
 | 账号中心 | `sso` | `/auth` |
 | MC 服务器白名单 | `mc` | `/mc` |
+| 用户资料 | `userinfo` | `/userinfo` |
+| 文件存储 | `file` | `/file` |
+| 邮件服务 | `email` | `/email` |
 | 平台核心 API | `main-api` | `/core` |
 | PDF 解密（待实现） | `pdf-decrypt` | `/pdf-decrypt` |
 
@@ -223,6 +236,15 @@ public static McClient AsMc(this IEliCloudService service);
 
 // EliCloud.Sdk.MainApi
 public static MainApiClient AsMainApi(this IEliCloudService service);
+
+// EliCloud.Sdk.UserInfo
+public static UserInfoClient AsUserInfo(this IEliCloudService service);
+
+// EliCloud.Sdk.File
+public static FileClient AsFile(this IEliCloudService service);
+
+// EliCloud.Sdk.Email
+public static EmailClient AsEmail(this IEliCloudService service);
 ```
 
 这样设计换来的是：**加服务不用改门面**。新服务只要在自己命名空间里补一个扩展方法即可，
@@ -311,12 +333,24 @@ EliCloud.Sdk/
 │   │   ├── MainApi/                       # 平台核心 API（未上线）
 │   │   │   ├── MainApiClient.cs
 │   │   │   └── MainApiServiceExtensions.cs # ★ AsMainApi()
+│   │   ├── UserInfo/                      # 用户资料（昵称/简介/头像/头图）
+│   │   │   ├── UserInfoClient.cs
+│   │   │   ├── UserInfoModels.cs
+│   │   │   └── UserInfoServiceExtensions.cs # ★ AsUserInfo()
+│   │   ├── File/                          # 文件存储（上传/列表/下载/授权）
+│   │   │   ├── FileClient.cs
+│   │   │   ├── FileModels.cs
+│   │   │   └── FileServiceExtensions.cs   # ★ AsFile()
+│   │   ├── Email/                         # 邮件（确认链接）
+│   │   │   ├── EmailClient.cs
+│   │   │   ├── EmailModels.cs
+│   │   │   └── EmailServiceExtensions.cs  # ★ AsEmail()
 │   │   └── Tokens/                        # JWKS 缓存 + access token 校验 + claim 工具
 │   └── EliCloud.Sdk.AspNetCore/
 │       ├── EliCloudAuthenticationOptions.cs
 │       ├── EliCloudAuthenticationHandler.cs   # 认证处理器 + scope 授权 + [EliCloudScope]
 │       └── EliCloudAuthenticationExtensions.cs
-├── tests/EliCloud.Sdk.Tests/       # 173 个单元/契约测试 + 6 个线上集成测试
+├── tests/EliCloud.Sdk.Tests/       # 245 个单元/契约测试 + 6 个线上集成测试
 └── samples/
     ├── EliCloud.Sdk.Sample.QuickStart/     # 静态门面：最短用法（只打匿名端点，无需账号）
     ├── EliCloud.Sdk.Sample.DeviceLogin/    # 设备授权流程登录
@@ -338,7 +372,7 @@ pwsh -File eng/test.ps1 -Runner xunit    # 用 xunit 控制台运行器（见下
 > `-Live` 需要一个真实入口：仓库里**不含任何真实地址**（连默认值都没有），
 > 所以要先设置 `$env:ELICLOUD_LIVE_BASE = ...`，它才会跑那 6 个线上冒烟测试。
 
-当前结果：**182 个测试全绿**（176 个单元/契约 + 6 个线上冒烟，`-Live` 时）。
+当前结果：**251 个测试全绿**（245 个单元/契约 + 6 个线上冒烟，`-Live` 时）。
 
 ### 4.1 两个本机环境注意事项（不是代码问题）
 
@@ -358,7 +392,7 @@ pwsh -File eng/test.ps1 -Runner xunit    # 用 xunit 控制台运行器（见下
 OIDC 令牌换取**一次性、1 小时有效**的临时 key，用完即废。
 
 ```text
-push tag v1.0.0-alpha.3 ─┐
+push tag v1.0.0-alpha.4 ─┐
 Actions 页面手动触发     ─┴─→ 跑测试 → NuGet/login@v1 换临时 key → eng/publish.ps1 -Push
 ```
 
@@ -368,7 +402,7 @@ Actions 页面手动触发     ─┴─→ 跑测试 → NuGet/login@v1 换临�
 # 1) 改版本号：Directory.Build.props 里的 VersionPrefix / VersionSuffix
 # 2) 提交，然后打 tag —— tag 必须与打包出的版本一致，
 #    否则 workflow 会在推送前就失败（不会出现 tag v1.2.3 却推 1.0.0）
-git tag v1.0.0-alpha.3
+git tag v1.0.0-alpha.4
 git push origin main --tags
 ```
 
@@ -412,7 +446,7 @@ pwsh -File eng/publish.ps1 -VersionSuffix beta.1  # 换个预发布号试打包
   并随包页公开在 nuget.org 上。已彻底移除，这也是入口地址变成必填项的原因。
 - 文档与示例统一用保留域名 `https://api.example.com`，测试统一用 `https://elicloud.test`。
 - 线上集成测试的目标只能由 `ELICLOUD_LIVE_BASE` 环境变量提供。
-- `1.0.0-alpha.1` 是那次失误的产物，**不要再使用**：请用 `1.0.0-alpha.3` 及以后。
+- `1.0.0-alpha.1` 是那次失误的产物，**不要再使用**：请用 `1.0.0-alpha.4` 及以后。
   它已在 nuget.org 上被 unlist；注意 nuget.org **不支持删除包**，unlist 只是让它不再出现在
   搜索结果与版本列表里，按精确版本仍可下载，其包内容（内含当时的 README）也无法追回。
 
@@ -429,12 +463,13 @@ pwsh -File eng/publish.ps1 -VersionSuffix beta.1  # 换个预发布号试打包
 new EliCloudOptions
 {
     BaseAddress = new Uri("https://api.example.com"),   // 换成你的平台入口
-    // 各服务前缀默认 /auth、/mc、/core，一般不用改
+    // 各服务前缀默认 /auth、/mc、/userinfo、/file、/email、/core，一般不用改
 }
 ```
 
 派生结果：`SsoBaseAddress = {BaseAddress}/auth/`、`McBaseAddress = {BaseAddress}/mc/`、
-`MainApiBaseAddress = {BaseAddress}/core/`。
+`UserInfoBaseAddress = {BaseAddress}/userinfo/`、`FileBaseAddress = {BaseAddress}/file/`、
+`EmailBaseAddress = {BaseAddress}/email/`、`MainApiBaseAddress = {BaseAddress}/core/`。
 
 将来某个服务被拆到独立主机（例如 `mc.example.com`），用
 `McBaseAddressOverride` 单点覆盖即可，不必动全局地址。
@@ -663,6 +698,106 @@ catch (EliCloudMalformedResponseException exception)
 设备码轮询里的 `authorization_pending` 与 `slow_down` **不抛异常**：
 它们是 RFC 8628 定义的正常轮询状态，体现在 `DeviceCodePollResult` 上。
 
+### 5.8 用户资料服务（userinfo：昵称 / 简介 / 头像 / 头图）
+
+```csharp
+using EliCloud.Sdk.UserInfo;
+
+var userinfo = new UserInfoClient(http, options);
+
+// 读自己的资料（没有记录时字段为 null；没有记录也算成功）
+var profile = await userinfo.GetMyProfileAsync(accessToken);
+Console.WriteLine(profile.DisplayName(login.Username!));   // 优先昵称，其次 SSO 用户名
+
+// 全量更新昵称 + 简介（bio 传 null 表示清空）
+profile = await userinfo.UpdateMyProfileAsync(accessToken, "秋风", "你好，这里是我的简介。");
+
+// 他人的公开资料（404 = profile_not_found）
+var other = await userinfo.GetProfileAsync(accessToken, otherUserSub);
+
+// 读写图片（kind 只允许 avatar / banner；字节由 userinfo 代理 file 服务存取，调用方不直连 file）
+var avatar = await userinfo.GetMyImageAsync(accessToken, ProfileImageKinds.Avatar);
+//   avatar.Bytes / avatar.ContentType / avatar.ETag（带引号 sha256，可自己发起 If-None-Match）
+
+profile = await userinfo.UploadMyImageAsync(
+    accessToken, ProfileImageKinds.Avatar, pngBytes, "image/png");   // multipart 字段 file；返回更新后的资料
+
+await userinfo.DeleteMyImageAsync(accessToken, ProfileImageKinds.Avatar);  // 幂等
+```
+
+错误码按 `EliCloudApiException.Error` 分支：`invalid_nickname` / `invalid_bio`（400）、
+`unsupported_image_type` / `invalid_image`（400）、`image_not_found`（404）、
+`image_quota_exceeded`（409）、`image_too_large`（413：头像 5 MiB / 头图 10 MiB）、
+`file_service_unavailable`（503）。scope：读 `userinfo:read`，写 `userinfo:write`，
+图片另需 `files:read` / `files:write`。
+
+### 5.9 文件服务（file：上传 / 列表 / 下载 / 授权）
+
+```csharp
+using EliCloud.Sdk.File;
+
+var file = new FileClient(http, options);
+
+// 上传：multipart file + 可选项；ttl_seconds=0 表示永久（必须配 visibility=public）
+var uploaded = await file.UploadAsync(accessToken, new FileUpload(
+    "report.pdf", pdfBytes, "application/pdf",
+    TtlSeconds: 0,
+    Visibility: FileVisibilities.Public,
+    Module: "cli",
+    Purpose: "export"));
+
+// 列表（null 字段用服务端默认：limit=50, offset=0, status=active, sort=-created_at）
+var page = await file.ListAsync(accessToken, new FileListQuery
+{
+    Limit = 20,
+    Status = FileStatuses.Active,
+    Visibility = FileVisibilities.Private,
+});
+Console.WriteLine($"配额 {page.Quota!.Files}/{page.Quota.MaxFiles}，已用 {page.Quota.Bytes}/{page.Quota.MaxBytes}");
+
+// 下载：字节 + Content-Type + ETag（带引号 sha256；304/Range 条件请求请自行带头）
+var content = await file.DownloadAsync(accessToken, uploaded.Id);
+await File.WriteAllBytesAsync(uploaded.Filename, content.Bytes);
+
+// 可见性与授权（protected 按 SSO sub 授权；越权一律 404 file_not_found，不泄露存在性）
+await file.SetVisibilityAsync(accessToken, uploaded.Id, FileVisibilities.Protected);
+await file.AddGrantAsync(accessToken, uploaded.Id, granteeSub);      // 幂等：重复返回 Created=false
+var grants = await file.ListGrantsAsync(accessToken, uploaded.Id);
+await file.RevokeGrantAsync(accessToken, uploaded.Id, granteeSub);
+
+await file.DeleteAsync(accessToken, uploaded.Id);                    // 幂等：Changed=false 表示本来就没活着
+```
+
+错误码：`file_not_found`（404，含「存在但无权」）、`file_expired`（410，过期即时生效）、
+`file_too_large`（413，单文件上限默认 25 MiB）、`storage_unavailable`（503，对象存储不可达，
+fail closed）。scope：读 `files:read`，写 `files:write`。`public` 不是匿名访问 ——
+仍要有效令牌。列表接口 `?status=` 还接受 `FileStatuses.All`。
+
+### 5.10 邮件服务（email：确认链接）
+
+```csharp
+using EliCloud.Sdk.Email;
+
+var email = new EmailClient(http, options);
+
+// 打开邮件里的确认链接：GET 即确认，服务端只回一行纯文本。
+// 非 2xx **不抛异常** —— 链接过期/已失效是用户要看的结果。
+var result = await email.ConfirmAsync(tokenFromEmailLink);
+if (result.IsSuccess)
+{
+    Console.WriteLine(result.Message);   // 200：邮箱确认成功 / 已确认（幂等）
+}
+else
+{
+    Console.WriteLine($"{(int)result.StatusCode}：{result.Message}");   // 400/410/429… 的提示文字
+}
+
+// 健康检查（匿名）：503 也解析成对象，看 IsHealthy。
+var health = await email.GetHealthAsync();
+```
+
+内部接口（`/v1/verify`、SSO 回调）属于服务间契约，不在 SDK 里 ——
+客户端侧只需要「把用户带到链接 + 把结果文字展示出来」这一步。
 ---
 
 ## 6. 设计决策
@@ -688,10 +823,18 @@ catch (EliCloudMalformedResponseException exception)
    尚未部署。SDK 按契约实现并标注清楚，调用时若拿到 404，说明服务没上线，不是 SDK 的问题。
 2. **`/pdf-decrypt/*` 未实现**：平台文档只给了路径草图（没有请求/响应契约），
    因此 SDK 未包含该服务。契约定稿后再按 `McClient` 的形状加一个客户端即可。
-3. **登录页与设备确认页不在 SDK 范围内**：`/authorize` 与 `/device` 是浏览器页面，
+3. **userinfo / file / email 客户端尚未做线上冒烟**：按各服务源码与 README 的契约实现，
+   单元测试覆盖了请求形状与错误码映射；`LiveEndpointTests` 目前只打 SSO 匿名端点。
+   三家服务端改契约时，SDK 侧要跟着对一遍。
+4. **下载不做 304 / Range 协商**：`FileClient.DownloadAsync` 与图片读取总是取完整内容，
+   只把 ETag 原样带回；`If-None-Match` / `Range` 条件请求需要调用方自行构造。
+   预签名模式（302）由 `HttpClient` 默认重定向跟随，SDK 不做特殊处理。
+5. **email 客户端只有确认链接与健康检查**：`/v1/verify` 等内部端点是服务间契约，不进 SDK；
+   确认结果是纯文本，SDK 不解析错误信封（服务端本来就不返回 JSON）。
+6. **登录页与设备确认页不在 SDK 范围内**：`/authorize` 与 `/device` 是浏览器页面，
    SDK 只负责拼 URL 与处理 302。
-4. **限流器是服务端进程内的**，SDK 侧只做 `Retry-After` 的表面配合。
-5. **`Microsoft.IdentityModel.*` 固定 7.1.2**：这是同时存在于 nuget.org 与本机离线镜像的
+7. **限流器是服务端进程内的**，SDK 侧只做 `Retry-After` 的表面配合。
+8. **`Microsoft.IdentityModel.*` 固定 7.1.2**：这是同时存在于 nuget.org 与本机离线镜像的
    最新版本，且已含 CVE-2024-21319（JsonWebTokens 的 DoS）修复。
    要升到 8.x 时改 `Directory.Packages.props` 一处即可（需要联网还原）。
 
@@ -714,3 +857,6 @@ catch (EliCloudMalformedResponseException exception)
 | `docs/mc.md` §6.1/§6.2（鉴权与端点） | `McClient`、`McAdminClient` |
 | §5.7（健康检查语义：503 也算有信息） | `McClient.GetHealthAsync` |
 | §9.1（测试清单） | `TokenValidationTests`、`McTests` |
+| `userinfo/README.md` §二（接口与错误码） | `UserInfoClient`、`UserInfoClientTests` |
+| `file/README.md` §二（接口表 / 可见性矩阵 / 永久文件） | `FileClient`、`FileClientTests` |
+| `email/app/routers/public.py`（确认链接纯文本契约） | `EmailClient`、`EmailClientTests` |
